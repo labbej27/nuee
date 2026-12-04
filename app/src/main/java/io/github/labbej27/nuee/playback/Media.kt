@@ -35,6 +35,7 @@ object Media {
     const val PLAYLIST = "playlist:"
     const val GENRE = "genre:"
     const val GENRE_PLAY = "genreplay:"
+    const val SHUFFLE = "shuffle:"     // shuffle:<album:…|playlist:…>
     const val RADIO = "radio:"
     const val SONG = "song:"
 

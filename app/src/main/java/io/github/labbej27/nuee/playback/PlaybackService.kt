@@ -10,12 +10,15 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.labbej27.nuee.NueeApp
@@ -53,16 +56,58 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(Scrobbler())
+        player.addListener(object : Player.Listener {
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = updateButtons()
+            override fun onRepeatModeChanged(repeatMode: Int) = updateButtons()
+        })
 
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaLibrarySession.Builder(this, player, Library()).setSessionActivity(open).build()
+        session = MediaLibrarySession.Builder(this, player, Library())
+            .setSessionActivity(open)
+            .setMediaButtonPreferences(buttons())
+            .build()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_nuee) },
         )
+    }
+
+    // ---------- Boutons aléatoire / répétition (Android Auto, notification) ----------
+
+    private fun buttons(): List<CommandButton> {
+        val shuffle = if (::player.isInitialized) player.shuffleModeEnabled else false
+        val repeat = if (::player.isInitialized) player.repeatMode else Player.REPEAT_MODE_OFF
+        return listOf(
+            CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+                .setDisplayName(if (shuffle) "Aléatoire activé" else "Lecture aléatoire")
+                .setSessionCommand(CMD_SHUFFLE)
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build(),
+            CommandButton.Builder(
+                when (repeat) {
+                    Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
+                    Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+                    else -> CommandButton.ICON_REPEAT_OFF
+                },
+            )
+                .setDisplayName(
+                    when (repeat) {
+                        Player.REPEAT_MODE_ONE -> "Répéter le titre"
+                        Player.REPEAT_MODE_ALL -> "Répéter tout"
+                        else -> "Répétition désactivée"
+                    },
+                )
+                .setSessionCommand(CMD_REPEAT)
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build(),
+        )
+    }
+
+    private fun updateButtons() {
+        session?.setMediaButtonPreferences(buttons())
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -137,6 +182,33 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class Library : MediaLibrarySession.Callback {
         private val searchResults = HashMap<String, List<MediaItem>>()
+
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(CMD_SHUFFLE).add(CMD_REPEAT).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .setMediaButtonPreferences(buttons())
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                CMD_SHUFFLE.customAction -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+                CMD_REPEAT.customAction -> player.repeatMode = when (player.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+                else -> return com.google.common.util.concurrent.Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            }
+            return com.google.common.util.concurrent.Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -295,6 +367,12 @@ class PlaybackService : MediaLibraryService() {
                     .let { it.buildUpon().setMediaMetadata(it.mediaMetadata.buildUpon().setIsBrowsable(false).build()).build() }
                 (listOf(shuffle) + songsOf(parentId).map { Media.song(c, it, parentId) }).page(page, pageSize)
             }
+            parentId.startsWith(Media.ALBUM) || parentId.startsWith(Media.PLAYLIST) -> {
+                val songs = songsOf(parentId)
+                val shuffle = Media.folder(Media.SHUFFLE + parentId, "Lecture aléatoire", "${songs.size} titres", type = MediaMetadata.MEDIA_TYPE_PLAYLIST, playable = true)
+                    .let { it.buildUpon().setMediaMetadata(it.mediaMetadata.buildUpon().setIsBrowsable(false).build()).build() }
+                (listOf(shuffle) + songs.map { Media.song(c, it, parentId) }).page(page, pageSize)
+            }
             else -> songsOf(parentId).map { Media.song(c, it, parentId) }.page(page, pageSize)
         }
     }
@@ -327,6 +405,11 @@ class PlaybackService : MediaLibraryService() {
         val id = item.mediaId
         val query = item.requestMetadata.searchQuery
         if (id.isEmpty() && query != null) return voiceSearch(query) to 0
+        if (id.startsWith(Media.SHUFFLE)) {
+            val songs = songsOf(id.removePrefix(Media.SHUFFLE)).map { playableSong(it) }
+            player.shuffleModeEnabled = true
+            return songs to (if (songs.isEmpty()) 0 else songs.indices.random())
+        }
         val sid = Media.songId(id)
         if (sid != null && id.contains('|')) {
             val parent = id.substringAfter('|')
@@ -353,6 +436,7 @@ class PlaybackService : MediaLibraryService() {
                 else app.api.radios().firstOrNull { Media.RADIO + it.id == id }?.let { Media.radio(it) } ?: return emptyList()
                 listOf(Media.playable(this, app.api, r))
             }
+            id.startsWith(Media.SHUFFLE) -> songsOf(id.removePrefix(Media.SHUFFLE)).shuffled().map { playableSong(it) }
             else -> songsOf(id).map { playableSong(it) }
         }
     }
@@ -377,5 +461,10 @@ class PlaybackService : MediaLibraryService() {
         return r.artists.map { Media.artist(this, it) } +
             r.albums.map { Media.album(this, it) } +
             r.songs.map { Media.song(this, it) }
+    }
+
+    companion object {
+        val CMD_SHUFFLE = SessionCommand("nuee.SHUFFLE", Bundle.EMPTY)
+        val CMD_REPEAT = SessionCommand("nuee.REPEAT", Bundle.EMPTY)
     }
 }
