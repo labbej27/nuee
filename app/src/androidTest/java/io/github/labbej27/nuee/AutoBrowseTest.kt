@@ -68,7 +68,10 @@ class AutoBrowseTest {
         assertTrue(home.isNotEmpty())
         val albums = children("albums:newest")
         assertTrue("albums récents", albums.isNotEmpty())
-        val songs = children(albums.first().mediaId!!)
+        assertTrue("un album s'ouvre au lieu de se lancer", albums.all { it.isBrowsable && !it.isPlayable })
+        val albumItems = children(albums.first().mediaId!!)
+        assertTrue("« Lecture aléatoire » en tête", albumItems.first().mediaId!!.startsWith("shuffle:"))
+        val songs = albumItems.filter { it.mediaId!!.startsWith("song:") }
         assertTrue("titres de l'album", songs.isNotEmpty() && songs.all { it.isPlayable })
         val pl = children("playlists"); assertTrue(pl.isNotEmpty())
         children(pl.first().mediaId!!)

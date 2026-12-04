@@ -7,6 +7,22 @@ tout serveur compatible **Subsonic**, au téléphone comme en voiture avec **And
 *Nuée is a modern Android music player for your own library hosted on Nextcloud Music or any
 Subsonic-compatible server, with full Android Auto support and offline downloads.*
 
+## Captures
+
+### Téléphone
+
+| Accueil | Album | Lecture | Playlists |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/captures/telephone-home.png" width="200"> | <img src="docs/captures/telephone-album.png" width="200"> | <img src="docs/captures/telephone-player.png" width="200"> | <img src="docs/captures/telephone-playlists.png" width="200"> |
+
+### Android Auto
+
+| Lecture (favori, aléatoire, répétition) | Playlists |
+|:-:|:-:|
+| <img src="docs/captures/auto-player.png" width="400"> | <img src="docs/captures/auto-playlists.png" width="400"> |
+| **Une playlist ouverte** | **Accueil** |
+| <img src="docs/captures/auto-playlist.png" width="400"> | <img src="docs/captures/auto-home.png" width="400"> |
+
 ## Fonctions
 
 - **Connexion par clé API** : nom d'utilisateur + clé API générée dans Music
@@ -14,8 +30,9 @@ Subsonic-compatible server, with full Android Auto support and offline downloads
 - **Bibliothèque** : accueil (ajouts récents, les plus écoutés, écoutés récemment, au hasard),
   artistes, albums, playlists, genres, favoris, radios web, recherche.
 - **Android Auto** : onglets Accueil / Playlists / Bibliothèque / Radios, pochettes,
-  recherche, commande vocale (« Ok Google, mets Linkin Park sur Nuée »). Toucher un titre
-  lance tout l'album ou toute la playlist à partir de ce titre.
+  recherche, commande vocale (« Ok Google, mets Linkin Park sur Nuée »). Un album ou une playlist
+  s'ouvre avec « Lecture aléatoire » en tête ; toucher un titre lance tout l'album ou toute la
+  playlist à partir de ce titre. Boutons favori ★, aléatoire et répétition sur l'écran de lecture.
 - **Hors ligne** : téléchargement d'albums, de playlists ou de titres (en Wi-Fi seulement si on veut) ;
   un titre téléchargé se lit sans réseau, y compris dans la voiture.
 - **Lecture** : file d'attente, aléatoire, répétition, favoris (étoiles Subsonic), reprise de la

@@ -59,6 +59,7 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = updateButtons()
             override fun onRepeatModeChanged(repeatMode: Int) = updateButtons()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = updateButtons()
         })
 
         val open = PendingIntent.getActivity(
@@ -73,6 +74,7 @@ class PlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_nuee) },
         )
+        scope.launch { app.starred.collect { updateButtons() } }
     }
 
     // ---------- Boutons aléatoire / répétition (Android Auto, notification) ----------
@@ -80,7 +82,17 @@ class PlaybackService : MediaLibraryService() {
     private fun buttons(): List<CommandButton> {
         val shuffle = if (::player.isInitialized) player.shuffleModeEnabled else false
         val repeat = if (::player.isInitialized) player.repeatMode else Player.REPEAT_MODE_OFF
-        return listOf(
+        val songId = if (::player.isInitialized) player.currentMediaItem?.mediaId?.let { Media.songId(it) } else null
+        val star = songId?.let { id ->
+            val on = id in app.starred.value
+            CommandButton.Builder(if (on) CommandButton.ICON_STAR_FILLED else CommandButton.ICON_STAR_UNFILLED)
+                .setDisplayName(if (on) "Retirer des favoris" else "Ajouter aux favoris")
+                .setSessionCommand(CMD_STAR)
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build()
+        }
+        return listOfNotNull(
+            star,
             CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
                 .setDisplayName(if (shuffle) "Aléatoire activé" else "Lecture aléatoire")
                 .setSessionCommand(CMD_SHUFFLE)
@@ -185,7 +197,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                .add(CMD_SHUFFLE).add(CMD_REPEAT).build()
+                .add(CMD_STAR).add(CMD_SHUFFLE).add(CMD_REPEAT).build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
                 .setMediaButtonPreferences(buttons())
@@ -199,6 +211,7 @@ class PlaybackService : MediaLibraryService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
+                CMD_STAR.customAction -> player.currentMediaItem?.mediaId?.let { Media.songId(it) }?.let { app.toggleStar(it) }
                 CMD_SHUFFLE.customAction -> player.shuffleModeEnabled = !player.shuffleModeEnabled
                 CMD_REPEAT.customAction -> player.repeatMode = when (player.repeatMode) {
                     Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -464,6 +477,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        val CMD_STAR = SessionCommand("nuee.STAR", Bundle.EMPTY)
         val CMD_SHUFFLE = SessionCommand("nuee.SHUFFLE", Bundle.EMPTY)
         val CMD_REPEAT = SessionCommand("nuee.REPEAT", Bundle.EMPTY)
     }

@@ -85,12 +85,12 @@ object Media {
 
     fun album(c: Context, a: Album) = folder(
         ALBUM + a.id, a.name, listOfNotNull(a.artist.ifBlank { null }, a.year.takeIf { it > 0 }?.toString()).joinToString(" · "),
-        artUri(c, a.cover), MediaMetadata.MEDIA_TYPE_ALBUM, playable = true,
+        artUri(c, a.cover), MediaMetadata.MEDIA_TYPE_ALBUM,
     )
 
     fun playlist(c: Context, p: Playlist) = folder(
         PLAYLIST + p.id, p.name, "${p.songCount} titres", artUri(c, p.coverArt),
-        MediaMetadata.MEDIA_TYPE_PLAYLIST, playable = true,
+        MediaMetadata.MEDIA_TYPE_PLAYLIST,
     )
 
     fun radio(r: Radio): MediaItem = MediaItem.Builder()
