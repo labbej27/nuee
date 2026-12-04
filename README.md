@@ -39,6 +39,22 @@ Subsonic-compatible server, with full Android Auto support and offline downloads
   dernière file au redémarrage, écoutes remontées au serveur (« les plus écoutés »).
 - Material 3, thème clair et sombre.
 
+## Place sur le téléphone
+
+Nuée prend très peu de place, contrairement aux lecteurs qui gardent une copie de chaque
+morceau écouté (souvent plusieurs Go au fil du temps) :
+
+- **Streaming : rien n'est stocké.** Les morceaux sont lus directement depuis le serveur ;
+  seules quelques secondes d'avance restent en mémoire pendant la lecture.
+- **Hors ligne : seulement ce que vous téléchargez.** Les titres téléchargés restent jusqu'à ce
+  que vous les supprimiez ; la place occupée s'affiche dans les Réglages, avec un bouton pour
+  tout effacer.
+- **Pochettes : un petit cache** (environ 50 à 150 Ko par image), vidé automatiquement par
+  Android quand le téléphone manque de place, ou à la main via *Paramètres → Applis → Nuée →
+  Stockage → Vider le cache*.
+
+L'appli elle-même pèse moins de 3 Mo.
+
 ## Installation
 
 1. Télécharger l'APK depuis les *Releases* et l'installer (autoriser les sources inconnues).
